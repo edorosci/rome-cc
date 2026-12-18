@@ -1,17 +1,8 @@
-# 4 dicembre 2026 - MAC/TS
-# multiple imputation, v2 (itera prima sugli array) + aggiustato per TeraStat
-
 library(dplyr) ; library(stringr) ; library(mitools)
 
-# TS
-# path_dir <- "RomaEpi_mean/"
-# path_cc  <- "RomaEpi_mean/"
-# path_mi  <- "RomaEpi_mean/mi/"
-
-# MAC
-path_dir <- "~/Library/CloudStorage/GoogleDrive-edoardo.rosci@uniroma1.it/Drive condivisi/Me medesimo/Inquinanti Lazio/RomaComuneEpi/RomaEpi_mean/per_EST/kriging/"
-path_cc <- "~/Library/CloudStorage/GoogleDrive-edoardo.rosci@uniroma1.it/Drive condivisi/Me medesimo/Inquinanti Lazio/RomaComuneEpi/RomaEpi_mean/per_EST/casecrossover/build_dataset/"
-path_mi <- "~/Library/CloudStorage/GoogleDrive-edoardo.rosci@uniroma1.it/Drive condivisi/Me medesimo/Inquinanti Lazio/RomaComuneEpi/RomaEpi_mean/per_EST/casecrossover/mi/"
+path_dir <- "~/Inquinanti Lazio/RomaComuneEpi/RomaEpi_mean/per_EST/kriging/"
+path_cc <- "~/Inquinanti Lazio/RomaComuneEpi/RomaEpi_mean/per_EST/casecrossover/build_dataset/"
+path_mi <- "~/Inquinanti Lazio/RomaComuneEpi/RomaEpi_mean/per_EST/casecrossover/mi/"
 
 files <- list.files(path = path_dir,
                     pattern = "_draws.rds")
