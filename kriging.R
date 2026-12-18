@@ -1,19 +1,3 @@
-#!/usr/bin/env Rscript
-# ============================================================
-# kriging_grid_spTm.R
-# Predizione su griglia Roma — modello spTm best model
-#
-# Differenze chiave rispetto a kriging1_2_ts.R:
-#   1. w_prev pre-allocato come vettore n_0 (vs scalare LOSO)
-#   2. Formula AR(1) innovation kriging (come LOSO)
-#   3. Continuità AR cross-anno via W_end[m, n_0]
-#   4. Processing anno per anno: Y_year[mcmc_iter, 365, n_0]
-#      (~3.8 GB/anno) → quantili → libera. Y_interp globale
-#      500×12×365×1292 non viene mai allocato.
-#
-# Usage: Rscript kriging_grid_spTm.R <pollutant>
-#   pollutant : "NO2" | "PM10" | "PM25"
-# ============================================================
 
 
 # 0. Argomenti -----------------------------------------------------------
@@ -68,10 +52,6 @@ config <- list(
 cfg         <- config[[pollutant]]
 all_covars  <- c(cfg$covars_temporal, cfg$covars_spatiotemporal)
 
-# Limiti del giro di prova, impostati da kriging_debug_locale.R.
-# Su HPC non sono definiti e quindi non fanno nulla.
-# Quante superfici estratte salvare, per il resampling nel modello di salute
-# (multiple imputation). 0 = nessuna, solo i riassunti.
 n_draws_save <- 200
 
 # 3. Carica dati ---------------------------------------------------------
