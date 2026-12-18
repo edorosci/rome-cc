@@ -1,11 +1,5 @@
-# 23 novembre 2026 - TS
-# rif. RomaEpi_Mean/no2_RomaEpi_2_parallel_ts.R e Claude/RomaEpi (quantiles)/RomaEpi_parallel_2.ts
-# 75k, 37.5k, 3 chains
-
-
 library(dplyr) ; library(lubridate) ; library(purrr) ; library(stringr) ; library(spTReg) ; library(sf) ; library(tidyr) ; library(tibble)
-# dati_stazioni_puliti_std_postPM25 <- readRDS("dati_stazioni_20112022_joinato_mean_postJona_std_TS_covdagrid_std_postPM25.rds")
-# dati_stazioni_puliti_std_postPM25 <- dati_stazioni_puliti_std_postPM25 %>% as_tibble()
+
 dati_working <- readRDS("RomaComuneEpi/dati_working.rds")
 
 print(packageVersion("spTReg"))
