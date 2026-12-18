@@ -1,36 +1,3 @@
-# 26 novembre 2026 - MAC
-# rif. Claude/Roma_Epi (quantiles)/loso/loso_fold_spTm.R
-# adattato a spTReg v29 per "mean" (modelli perEST)
-
-# ============================================================================
-# loso_fold_spTm_perEST.R
-# LOSO-CV (leave-one-site-out) per i modelli spTm "mean" perEST.
-# Un fold = (stazione tenuta fuori, catena). Fitta su n-1 stazioni, krige
-# sulla stazione tenuta fuori (AR(1) innovation kriging, come loso_no2_ts.R e
-# kriging_grid_spTm.R), calcola le metriche della versione media precedente
-# (loso_no2_ts.R): RMSE, MAE, bias, coverage 95%, r, su scala modello e
-# originale. Per la coverage si aggiunge l'errore N(0, sigma_eps^2) alle
-# predizioni, draw per draw.
-#
-# Per un giro di debug in locale non lanciare questo file a mano: usa
-# loso_debug_locale.R, che imposta la configurazione e ne fa il source()
-# (stesso schema di kriging_debug_locale.R / kriging_grid_spTm.R -- vedi
-# script_locali.md: il debug non riscrive il codice).
-#
-# Config da env (tutte con default, il .R non si tocca):
-#   POLLUTANT      NO2 | PM10 | PM2.5             (default "NO2")
-#                  -> va esportata nel .sh: gli --args non vengono letti
-#   N_CHAINS       catene per fold                 (default 1)
-#   N_SAMPLES / N_BURNIN / N_THIN   budget MCMC    (default 75000/37500/75,
-#                  come i fit completi: 112.500 iterazioni, 1000 draw)
-#   DATI_WORKING, OUT_DIR, RUN_TAG   path e naming
-#   BETA_START_GRID / RHO_START_GRID / PHI_START_GRID   starting value per
-#                  catena (stesso meccanismo del fit; con N_CHAINS=1 conta
-#                  solo il primo valore)
-#   SLURM_ARRAY_TASK_ID   indice del fold in expand.grid(chain, s_out),
-#                  chain che varia piu' veloce. Array = N_CHAINS x n stazioni:
-#                  con N_CHAINS=1 -> 1-13 NO2, 1-12 PM10, 1-8 PM2.5
-# ============================================================================
 
 suppressPackageStartupMessages({
   library(dplyr)
@@ -263,14 +230,7 @@ mcmc_iter     <- nrow(mod$p.params.samples)
 param_names   <- colnames(mod$p.params.samples)
 has_intercept <- "(Intercept)" %in% param_names
 
-# sigma in p.params.samples = sigma_eps come SD (non varianza): serve per la
-# banda predittiva della coverage in Sezione 9.
 sigma_eps_samples <- as.numeric(mod$p.params.samples[, "sigma"])
-
-# Il fit e' l'unico output pesante e serve solo a calcolare le metriche qui
-# sotto: non lo si salva su disco. Per tenerne uno per debug, scommenta la
-# riga sotto:
-# saveRDS(mod, file.path(out_dir, sprintf("%s_s%02d_chain%d_fit.rds", poll_tag, s_out, chain_id)))
 
 
 # 7. Distanze training -> held-out -------------------------------------------------
@@ -286,10 +246,6 @@ jitter <- 1e-8
 
 
 # 8. Griglia temporale e predizioni sulla stazione tenuta fuori --------------------
-# Identico al kriging AR(1) del progetto media / kriging_grid_spTm.R: per ogni
-# draw MCMC, kriging marginale al primo giorno osservato, innovation kriging
-# AR(1) dopo. Y_pred = Xbeta + w* (senza errore): sigma_eps si aggiunge solo
-# in Sezione 9, per la banda della coverage.
 
 years <- sort(unique(data_train$year_model))
 days  <- 1:365
@@ -301,17 +257,9 @@ data_test_grid <- data_test %>%
 Y_pred <- array(NA_real_, dim = c(mcmc_iter, length(years), length(days)),
                 dimnames = list(mcmc = 1:mcmc_iter, year = years, day = days))
 
-# Lookup (anno, giorno) -> covariate della stazione test, precalcolato una
-# volta sola. Prima il doppio loop sotto filtrava data_test_grid a ogni
-# (draw, anno, giorno): con ~4000 combinazioni e mcmc_iter grande e' il
-# collo di bottiglia misurato nel debug locale (~9 s/draw). Indicizzazione
-# diretta invece del filtro ripetuto, stesso principio di st_array in
-# kriging_grid_spTm.R.
 X_test_arr <- array(NA_real_, dim = c(length(years), length(days), length(covars)),
                     dimnames = list(year = years, day = days, cov = covars))
-# Separato dal contenuto delle covariate: dice solo se per (anno, giorno)
-# esiste una riga per la stazione test, a prescindere da eventuali NA dentro
-# le covariate di quella riga (vedi sotto perche' conta la distinzione).
+
 test_has_row <- matrix(FALSE, nrow = length(years), ncol = length(days))
 for (i in seq_len(nrow(data_test_grid))) {
   t_idx_i <- match(data_test_grid$year_model[i], years)
@@ -322,13 +270,6 @@ for (i in seq_len(nrow(data_test_grid))) {
   }
 }
 
-# Indici di colonna (interi) per w_obs, invece del lookup per nome
-# (paste0() + match implicito di [.matrix) dentro il loop dei draw: con
-# ~[n_train x anni x 365] nomi di colonna (per NO2 circa 66 mila) e due
-# lookup per giorno, e' risultato il vero collo di bottiglia rimasto dopo il
-# fix sopra (misurato: ~5-6 s/draw, non i <1 s attesi). Si costruisce una
-# volta sola per (anno, giorno) -- non dipende dal draw m -- e si riusa; per
-# il giorno precedente (l-1) e' lo stesso array, indicizzato un giorno indietro.
 w_idx_arr <- array(NA_integer_, dim = c(length(years), length(days), n_train),
                    dimnames = list(year = years, day = days, s = seq_len(n_train)))
 for (t_idx in seq_along(years)) {
@@ -337,8 +278,7 @@ for (t_idx in seq_along(years)) {
                                    colnames(mod$p.st.samples))
   }
 }
-# Con indici interi un nome non trovato da' NA silenziosi nelle predizioni
-# (il lookup per nome della versione precedente dava errore): meglio fermarsi.
+
 stopifnot(!anyNA(w_idx_arr))
 
 cat("Inizio kriging sulla stazione tenuta fuori...\n")
@@ -371,11 +311,7 @@ for (m in seq_len(mcmc_iter)) {
     t_val <- years[t_idx]
     for (l in days) {
       
-      # Nessuna riga per la stazione test in questo (anno, giorno): salta il
-      # giorno e riparte con kriging marginale al prossimo (w_prev NA).
-      # Se la riga c'e' ma una covariata e' NA, invece, il kriging di w
-      # prosegue comunque (w_prev resta valido per il giorno dopo): solo la
-      # predizione xbeta di QUESTO giorno diventa NA, propagata da sum().
+      
       if (!test_has_row[t_idx, l]) {
         Y_pred[m, t_idx, l] <- NA_real_
         w_prev <- NA_real_
@@ -413,8 +349,6 @@ cat(sprintf("Kriging completato in %.1f min\n",
 
 
 # 9. Predizioni sulla stazione tenuta fuori ----------------------------------------
-# Puntuale: media a posteriori di Xbeta + w*. Banda 95% per la coverage:
-# quantili 2.5/97.5 di Xbeta + w* + eps, con eps ~ N(0, sigma_eps^2) per draw.
 
 obs_rows <- data_test_grid %>%
   filter(!is.na(y), year_model %in% years)
@@ -440,11 +374,6 @@ for (i in seq_len(n_obs)) {
 
 
 # 10. Metriche ---------------------------------------------------------------------
-# Scala originale: backtransform(media su scala modello) non e' la media in
-# scala originale (Jensen) ma circa la mediana predittiva. Stessa scelta di
-# loso_no2_ts.R, quindi metriche confrontabili con la LOSO precedente. Gli
-# estremi della banda invece si retrotrasformano esattamente (i quantili sono
-# equivarianti per trasformazioni monotone crescenti).
 
 compute_metrics <- function(obs, pred, ci_lo, ci_hi) {
   valid <- !is.na(obs) & !is.na(pred)
