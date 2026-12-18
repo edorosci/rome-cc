@@ -1,22 +1,3 @@
-# ============================================================
-# modsel_bayes_loocompare_NO2.R
-#
-# Versione HPC di modsel_bayes_loocompare_ALL.R (quella in locale con
-# cmdstanr ci metteva troppo: ~1h per 1000 iterazioni su N=53994 --
-# stesso ordine di grandezza dei problemi di velocita' gia' visti in
-# locale con i reference model, vedi modsel_bayes_NO2.R). Un pollutant
-# per script/job invece di un loop, cosi' i tre girano in parallelo su
-# HPC invece che in sequenza. Print aggiuntive ad ogni stadio (oltre ai
-# saveRDS/write.csv) cosi' se qualcosa va storto il log dice fino a dove
-# e' arrivato.
-#
-# Confronto: full reference model (8 covariate, gia' fittato, vedi
-# modsel_bayes_NO2.R) vs modello ridotto (solo covariate lm/BIC, fittato
-# qui) via PSIS-LOO (loo_compare) -- vedi modsel_bayes_NO2.R e la
-# spiegazione del perche' LOO e non AIC/BIC in modsel_bayes_loocompare_ALL.R
-# per il razionale completo.
-# ============================================================
-
 library(dplyr)
 library(tidyr)
 library(brms)
@@ -110,14 +91,6 @@ tryCatch(
 saveRDS(fit_reduced, outfile_reduced)
 cat("Salvato:", outfile_reduced, "\n")
 
-# ---- LOO: ridotto PRIMA (mentre e' ancora in memoria), poi full -----------
-# NB (2026-07-10, fix post-OOM su PM2.5): loo() con la matrice log-lik
-# completa (N x n_draws) puo' essere pesante in memoria per N grandi --
-# usiamo pointwise=TRUE (calcolo osservazione per osservazione, piu' lento
-# ma molto piu' leggero) e teniamo in memoria UN SOLO brmsfit alla volta
-# (rm+gc tra ridotto e full) invece di avere entrambi i modelli + le
-# rispettive matrici caricati insieme
-
 cat("\n--- Calcolo PSIS-LOO (ridotto) ---\n")
 cat(format(Sys.time()), "\n")
 t0 <- Sys.time()
@@ -147,12 +120,6 @@ cat("\n--- loo_compare ---\n")
 cmp <- loo_compare(list(full = loo_full, reduced = loo_reduced))
 print(cmp)
 
-# NB (2026-07-10, fix post-crash PM2.5): loo_compare() mette SEMPRE per
-# prima la riga del modello con elpd_loo migliore (elpd_diff=0 li' per
-# costruzione) -- non e' detto sia "full", puo' benissimo essere "reduced"
-# se per rumore risulta leggermente migliore (come successo su PM2.5).
-# Indicizzare per nome fisso ("reduced") era quindi sbagliato: qui si
-# prende la riga con elpd_diff diverso da zero, chiunque sia il modello.
 cmp_df <- as.data.frame(cmp)
 cmp_df$model <- rownames(cmp)
 print(cmp_df[, c("model", "elpd_diff", "se_diff")])
